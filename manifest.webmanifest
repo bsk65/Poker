@@ -1,0 +1,17 @@
+{
+  "name": "Pokerrådgiver",
+  "short_name": "Poker",
+  "description": "Texas Hold'em-rådgiver: vinderchance, råd om fold, kald eller bud, og opgør når nogen går fallit.",
+  "lang": "da",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1611",
+  "theme_color": "#0a1611",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
