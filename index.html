@@ -97,6 +97,9 @@ button:disabled{opacity:.25;cursor:default}
 .seg button{border-radius:10px;line-height:1.2;padding:6px 4px}
 .seg button b{display:block;font:600 20px/1.1 'Barlow Condensed',sans-serif;white-space:nowrap}
 .seg.r3 button{font-size:14px}
+#tgt{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tgt button{font-size:13px}
+#follow{margin:0 0 10px;min-height:48px;width:100%}
 .seg.r2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.r2 button.on.sub{background:var(--red);color:#fff}
 .chips.sub .chip{color:var(--red);font-weight:600}
@@ -151,6 +154,7 @@ button:disabled{opacity:.25;cursor:default}
         <div class="verdict"><strong id="verd" class="wait">—</strong><span id="amt"></span></div>
         <div class="chiprow" id="amtchips" style="justify-content:flex-start;margin-top:8px"></div>
         <p class="why" id="why"></p>
+        <button class="btn pri" id="follow" hidden></button>
         <div class="facts">
           <div><small>Din vinderchance</small><b id="fEq">—</b></div>
           <div><small>Chance du skal have for at kalde</small><b id="fPo">—</b></div>
@@ -172,12 +176,13 @@ button:disabled{opacity:.25;cursor:default}
           <div class="seg r3" id="pos"></div>
         </div>
         <div>
-          <p class="lbl">Tryk på et felt og læg chips til det. "At kalde" er det du mangler at lægge for at matche det højeste bud.</p>
+          <p class="lbl">Tryk på et felt og læg chips til det. <b>Pulje</b> er alt hvad der er lagt i hånden, også det de andre har budt i denne runde. <b>At kalde</b> er det du mangler for at matche det højeste bud.</p>
           <div class="seg" id="tgt"></div>
         </div>
         <div class="seg r2" id="mode"></div>
         <div class="chips" id="chips"></div>
-        <div class="row" style="margin-top:0"><button class="btn" id="undo">Fortryd</button><button class="btn" id="zero">Nulstil feltet</button><button class="btn" id="paid">Jeg kaldte: læg i puljen</button></div>
+        <div class="row" style="margin-top:0"><button class="btn" id="undo">Fortryd</button><button class="btn" id="zero">Nulstil feltet</button></div>
+        <div class="row" style="margin-top:0"><button class="btn" id="oppcall">Én modspiller kaldte</button><button class="btn" id="paid">Jeg kaldte: læg i puljen</button><button class="btn" id="betpaid">Jeg byder: læg mit bud i puljen</button></div>
         <div>
           <p class="lbl">Modstandere stadig med i hånden</p>
           <div class="step"><button data-opp="-1" aria-label="Færre">−</button><b id="oppn">3</b><button data-opp="1" aria-label="Flere">+</button></div>
@@ -222,7 +227,7 @@ const pc=x=>Math.round(x*100)+' %';
 const rl=r=>r===8?'10':RANKS[r];
 const KEY='poker_raad_v1';
 
-const def=()=>({tbl:5,pos:1,cards:[49,45,41,23,2,null,null],sel:5,pr:null,ps:null,opp:2,range:1,pot:12,call:4,stack:86,tgt:'call',hist:[],tab:'adv',
+const def=()=>({tbl:5,pos:1,bet:0,cards:[49,45,41,23,2,null,null],sel:5,pr:null,ps:null,opp:2,range:1,pot:12,call:4,stack:86,tgt:'call',hist:[],tab:'adv',
   players:[{n:'Spiller 1',c:{sort:0,rod:0,bla:0,gron:0,hvid:0}},{n:'Spiller 2',c:{sort:4,rod:5,bla:2,gron:1,hvid:1}},{n:'Spiller 3',c:{sort:2,rod:3,bla:3,gron:2,hvid:3}},{n:'Spiller 4',c:{sort:5,rod:4,bla:3,gron:3,hvid:4}},{n:'Spiller 5',c:{...START}}]});
 let S=def(),open=false;
 
@@ -320,17 +325,20 @@ function renderPicker(){const used=new Set(S.cards.filter(c=>c!=null));
     return `<button data-r="${r}" class="${S.pr===r?'on':''}"${dis?' disabled':''}>${rl(r)}</button>`}).join('')+`<button id="del" class="del"${S.cards[S.sel]==null?' disabled':''}>Fjern</button>`;
   $('suits').innerHTML=SUITS.map((s,i)=>`<button data-s="${i}" class="${i===1||i===2?'red ':''}${S.ps===i?'on':''}"${S.pr!=null&&used.has(S.pr*4+i)?' disabled':''} aria-label="${SUITN[i]}">${s}</button>`).join('')}
 
-function renderMoney(){$('tgt').innerHTML=[['pot','Pulje'],['call','At kalde'],['stack','Min stak']].map(([k,l])=>`<button data-tgt="${k}" class="${S.tgt===k?'on':''}">${l}<b>${kr(S[k])}</b></button>`).join('');
+function renderMoney(){$('tgt').innerHTML=[['pot','Pulje'],['call','At kalde'],['bet','Mit bud'],['stack','Min stak']].map(([k,l])=>`<button data-tgt="${k}" class="${S.tgt===k?'on':''}">${l}<b>${kr(S[k])}</b></button>`).join('');
   $('mode').innerHTML=`<button data-mode="0" class="${S.sub?'':'on'}">+ Læg til</button><button data-mode="1" class="${S.sub?'on sub':''}">− Tag fra</button>`;
   $('chips').className='chips'+(S.sub?' sub':'');
   $('chips').innerHTML=CHIPS.map(c=>`<button class="chip" data-chip="${c.v}" aria-label="${S.sub?'Tag':'Læg'} ${c.n.toLowerCase()} chip (${c.l})"><span style="--c:${c.c}"></span>${S.sub?'−':'+'}${c.l}</button>`).join('');
   $('pos').innerHTML=POS.map((l,i)=>`<button data-pos="${i}" class="${S.pos===i?'on':''}">${l}</button>`).join('');
-  $('oppn').textContent=S.opp;$('tbln').textContent=S.tbl;$('range').innerHTML=RANGES.map((l,i)=>`<button data-range="${i}" class="${S.range===i?'on':''}">${l}</button>`).join('')}
+  $('oppn').textContent=S.opp;
+  $('oppcall').textContent=S.call?`Én modspiller kaldte (+${kr(S.call)})`:'Én modspiller kaldte';$('oppcall').disabled=!S.call;
+  $('betpaid').textContent=S.bet?`Jeg byder: læg ${kr(S.bet)} i puljen`:'Jeg byder: læg mit bud i puljen';$('betpaid').disabled=!S.bet;$('tbln').textContent=S.tbl;$('range').innerHTML=RANGES.map((l,i)=>`<button data-range="${i}" class="${S.range===i?'on':''}">${l}</button>`).join('')}
 
 function renderAdv(){const A=advise(),V=$('verd');
   if(!A){const m=S.cards[0]==null||S.cards[1]==null?'Vælg dine to kort':'Regner…';V.textContent='—';V.className='wait';$('amt').textContent='';$('amtchips').innerHTML='';
     $('why').textContent=m==='Regner…'?'Simulerer tusindvis af hænder…':'Tryk på kortpladserne på bordet for at vælge dine kort.';
-    ['fEq','fPo','fWt','fEv'].forEach(i=>$(i).textContent='—');$('dist').innerHTML='';$('simtxt').textContent='';$('miniV').textContent='—';$('miniE').textContent=m;return}
+    ['fEq','fPo','fWt','fEv'].forEach(i=>$(i).textContent='—');$('dist').innerHTML='';$('simtxt').textContent='';$('miniV').textContent='—';$('miniE').textContent=m;$('follow').hidden=true;return}
+  const F=$('follow');F.hidden=!A.amt;if(A.amt)F.textContent=`Jeg følger rådet: læg ${kr(A.amt)} i puljen`;
   V.textContent=A.t;V.className=A.a;$('amt').textContent=A.amt?kr(A.amt):'';$('amtchips').innerHTML=A.amt?dots(A.amt):'';$('why').textContent=A.why;
   $('fEq').textContent=pc(A.eq);$('fPo').textContent=A.po==null?'—':pc(A.po);
   $('fWt').textContent=`${pc(res.win/res.it)} / ${pc(res.tie/res.it)}`;
@@ -352,6 +360,7 @@ function render(){$('advView').hidden=S.tab!=='adv';$('setView').hidden=S.tab!==
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,pr:null,ps:null}))}catch(e){}}
 function changed(sim){save();render();if(sim)runSim()}
+function putIn(a){a=Math.min(a,S.stack)||a;S.pot+=a;S.stack=Math.max(0,S.stack-a);S.call=0;S.bet=0;S.hist=[];S.tgt='pot';changed(false)}
 function setTbl(n){S.tbl=Math.max(2,Math.min(10,n));while(S.players.length<S.tbl)S.players.push({n:'Spiller '+(S.players.length+1),c:{...START}});S.players.length=S.tbl}
 const GRP=[[0,1],[2,3,4],[5],[6]];
 const nextEmpty=()=>S.cards.findIndex(c=>c==null);
@@ -365,13 +374,16 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.s!=null){S.ps=+d.s;tryPlace();return}
   if(t.id==='del'){S.cards[S.sel]=null;S.pr=S.ps=null;changed(true);return}
   if(t.id==='close'||t.id==='scrim'){open=false;S.pr=S.ps=null;changed(false);return}
-  if(t.id==='newhand'){S.cards=[null,null,null,null,null,null,null];S.sel=0;open=true;S.pr=S.ps=null;S.pot=3;S.call=2;S.tgt='call';S.hist=[];S.sub=false;S.opp=S.tbl-1;changed(true);return}
+  if(t.id==='newhand'){S.cards=[null,null,null,null,null,null,null];S.sel=0;open=true;S.pr=S.ps=null;S.pot=3;S.call=2;S.tgt='call';S.hist=[];S.sub=false;S.bet=0;S.opp=S.tbl-1;changed(true);return}
   if(d.tbl){setTbl(S.tbl+ +d.tbl);S.opp=S.tbl-1;changed(true);return}
   if(d.tgt){S.tgt=d.tgt;changed(false);return}
   if(d.chip){let v=+d.chip;if(S.sub)v=-Math.min(v,S[S.tgt]);if(v){S[S.tgt]+=v;S.hist.push([S.tgt,v])}changed(false);return}
   if(d.mode!=null){S.sub=d.mode==='1';changed(false);return}
   if(t.id==='undo'){const h=S.hist.pop();if(h)S[h[0]]=Math.max(0,S[h[0]]-h[1]);changed(false);return}
   if(t.id==='zero'){S[S.tgt]=0;changed(false);return}
+  if(t.id==='follow'){const A=advise();if(A&&A.amt)putIn(A.amt);return}
+  if(t.id==='betpaid'){if(S.bet)putIn(S.bet);return}
+  if(t.id==='oppcall'){if(S.call){S.pot+=S.call;S.hist.push(['pot',S.call])}changed(false);return}
   if(t.id==='paid'){S.pot+=S.call;S.stack=Math.max(0,S.stack-S.call);S.call=0;S.hist=[];changed(false);return}
   if(d.opp){S.opp=Math.max(1,Math.min(S.tbl-1,S.opp+ +d.opp));changed(true);return}
   if(d.range!=null){S.range=+d.range;changed(true);return}
